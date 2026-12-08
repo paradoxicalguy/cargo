@@ -2410,3 +2410,157 @@ fn cargo_home_moved_trim_paths_object_with_diagnostics() {
 "#]])
         .run();
 }
+
+#[cfg(target_os = "linux")]
+#[cargo_test(requires = "readelf")]
+fn symlinked_workspace() {
+    let p = project()
+        .file(
+            "Cargo.toml",
+            r#"
+                [package]
+                name = "foo"
+                edition = "2024"
+
+                [profile.dev]
+                trim-paths = "object"
+                debug = true
+                incremental = false
+            "#,
+        )
+        .file("src/main.rs", "fn main() {}")
+        .build();
+
+    let link = paths::root().join("workspace-link");
+    std::os::unix::fs::symlink(p.root(), &link).unwrap();
+
+    p.cargo("build")
+        .arg("--manifest-path")
+        .arg(link.join("Cargo.toml"))
+        .run();
+
+    let output = command_output(
+        std::process::Command::new("readelf")
+            .arg("--debug-dump=info")
+            .arg(p.bin("foo")),
+        "readelf",
+    );
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let canonical = p.root().canonicalize().unwrap();
+
+    assert!(
+        stdout.contains(canonical.to_str().unwrap()),
+        "canonical workspace path was expected in debuginfo"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[cargo_test]
+fn symlinked_build_dir() {
+    let p = project()
+        .file(
+            "Cargo.toml",
+            r#"
+                [package]
+                name = "foo"
+                edition = "2024"
+
+                [profile.dev]
+                trim-paths = "object"
+                incremental = false
+            "#,
+        )
+        .file(
+            "build.rs",
+            r#"
+                fn main() {
+                    let out = std::path::PathBuf::from(
+                        std::env::var_os("OUT_DIR").unwrap(),
+                    );
+                    let canonical = out.canonicalize().unwrap();
+                    let generated = canonical.join("generated.rs");
+
+                    std::fs::write(
+                        &generated,
+                        "pub fn generated_path() -> &'static str { file!() }",
+                    ).unwrap();
+
+                    println!(
+                        "cargo:rustc-env=GENERATED={}",
+                        generated.display()
+                    );
+                }
+            "#,
+        )
+        .file(
+            "src/main.rs",
+            r#"
+                include!(env!("GENERATED"));
+
+                fn main() {
+                    println!("{}", generated_path());
+                }
+            "#,
+        )
+        .build();
+
+    let real = paths::root().join("build-real");
+    let link = paths::root().join("build-link");
+
+    std::fs::create_dir_all(&real).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+
+    p.cargo("run")
+        .env("CARGO_BUILD_BUILD_DIR", &link)
+        .with_stdout_data(str![[r#"
+[ROOT]/build-real/debug/build/foo/[HASH]/out/generated.rs
+
+"#]])
+        .run();
+}
+
+#[cfg(target_os = "linux")]
+#[cargo_test]
+fn symlinked_cargo_home() {
+    Package::new("bar", "0.0.1")
+        .file("Cargo.toml", &basic_manifest("bar", "0.0.1"))
+        .file("src/lib.rs", "pub fn f() {}")
+        .publish();
+
+    let p = project()
+        .file(
+            "Cargo.toml",
+            r#"
+                [package]
+                name = "foo"
+                edition = "2024"
+
+                [dependencies]
+                bar = "0.0.1"
+
+                [profile.dev]
+                trim-paths = "object"
+                incremental = false
+            "#,
+        )
+        .file("src/main.rs", "fn main() { bar::f(); }")
+        .build();
+
+    let home = paths::home().join(".cargo");
+    let link = paths::root().join("cargo-home-link");
+
+    std::os::unix::fs::symlink(&home, &link).unwrap();
+
+    p.cargo("build").env("CARGO_HOME", &home).run();
+
+    let original = std::fs::read(p.bin("foo")).unwrap();
+
+    p.cargo("clean").run();
+
+    p.cargo("build").env("CARGO_HOME", &link).run();
+
+    let symlinked = std::fs::read(p.bin("foo")).unwrap();
+
+    assert!(original != symlinked);
+}
