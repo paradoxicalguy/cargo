@@ -1,6 +1,7 @@
 //! [`BuildRunner`] is the mutable state used during the build process.
 
 use cargo_util::collections::{HashMap, HashSet};
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -55,6 +56,9 @@ pub struct BuildRunner<'a, 'gctx> {
     pub mtime_cache: HashMap<PathBuf, FileTime>,
     /// Cache of file checksums to reduce filesystem reads.
     pub checksum_cache: HashMap<PathBuf, Checksum>,
+    /// Cache of canonical paths used by path remapping.
+    /// Assumes successfully resolved paths remain stable during the build.
+    pub(super) canonical_path_cache: RefCell<HashMap<PathBuf, PathBuf>>,
     /// A set used to track which units have been compiled.
     /// A unit may appear in the job graph multiple times as a dependency of
     /// multiple packages, but it only needs to run once.
@@ -128,6 +132,7 @@ impl<'a, 'gctx> BuildRunner<'a, 'gctx> {
             fingerprints: HashMap::default(),
             mtime_cache: HashMap::default(),
             checksum_cache: HashMap::default(),
+            canonical_path_cache: RefCell::default(),
             compiled: HashSet::default(),
             build_scripts: HashMap::default(),
             build_explicit_deps: HashMap::default(),

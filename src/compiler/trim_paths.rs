@@ -124,10 +124,44 @@ pub(crate) fn remap_path(
 
 /// Like [`trim_paths_remap`] but yields `(from, to)` pairs.
 fn remap_pairs(build_runner: &BuildRunner<'_, '_>, unit: &Unit) -> impl Iterator<Item = RemapPair> {
-    package_remap(build_runner, unit).into_iter().chain([
-        build_dir_remap(build_runner),
-        sysroot_remap(build_runner, unit),
-    ])
+    package_remap(build_runner, unit)
+        .into_iter()
+        .chain([
+            build_dir_remap(build_runner),
+            sysroot_remap(build_runner, unit),
+        ])
+        .flat_map(move |pair| with_canonical_alias(build_runner, pair))
+}
+
+/// Include the canonical path when it differs from the original path.
+/// Both spellings may appear in compiler inputs when symlinks are involved.
+fn with_canonical_alias(
+    build_runner: &BuildRunner<'_, '_>,
+    (from, to): RemapPair,
+) -> impl Iterator<Item = RemapPair> {
+    let alias = if from.is_absolute() {
+        canonical_path(build_runner, &from)
+            .filter(|canonical| canonical != &from)
+            .map(|canonical| (canonical, to.clone()))
+    } else {
+        None
+    };
+
+    std::iter::once((from, to)).chain(alias)
+}
+
+/// Cache successful canonicalizations for the duration of the build.
+fn canonical_path(build_runner: &BuildRunner<'_, '_>, path: &Path) -> Option<PathBuf> {
+    let mut cache = build_runner.canonical_path_cache.borrow_mut();
+
+    if let Some(canonical) = cache.get(path) {
+        return Some(canonical.clone());
+    }
+
+    // Do not cache failures, as the directory may be created later.
+    let canonical = path.canonicalize().ok()?;
+    cache.insert(path.to_path_buf(), canonical.clone());
+    Some(canonical)
 }
 
 fn join_remap((from, to): RemapPair) -> OsString {

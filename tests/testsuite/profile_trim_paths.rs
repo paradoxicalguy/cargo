@@ -534,10 +534,10 @@ fn vendored_dependencies() {
             str![[r#"
 [COMPILING] bar v0.0.1
 [COMPILING] baz v0.0.1 ([ROOTURL]/baz#[..])
-[RUNNING] `rustc --crate-name bar [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
-[RUNNING] `rustc --crate-name baz [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name bar [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name baz [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [COMPILING] foo v0.0.1 ([ROOT]/foo)
-[RUNNING] `rustc --crate-name foo [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name foo [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [FINISHED] `dev` profile [unoptimized + full debuginfo] target(s) in [ELAPSED]s
 [RUNNING] `target/debug/foo[EXE]`
 
@@ -641,10 +641,10 @@ fn vendored_dependencies_outside_workspace() {
             str![[r#"
 [COMPILING] bar v0.0.1
 [COMPILING] baz v0.0.1 ([ROOTURL]/baz#[..])
-[RUNNING] `rustc --crate-name bar [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/shared-vendor/bar=/cargo/deps/bar-0.0.1 --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
-[RUNNING] `rustc --crate-name baz [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/shared-vendor/baz=/cargo/deps/baz-0.0.1 --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name bar [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/shared-vendor/bar=/cargo/deps/bar-0.0.1[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name baz [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/shared-vendor/baz=/cargo/deps/baz-0.0.1[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [COMPILING] foo v0.0.1 ([ROOT]/foo)
-[RUNNING] `rustc --crate-name foo [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name foo [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [FINISHED] `dev` profile [unoptimized + full debuginfo] target(s) in [ELAPSED]s
 [RUNNING] `target/debug/foo[EXE]`
 
@@ -742,9 +742,9 @@ fn local_package_with_build_script_codegen() {
 "#]])
         .with_stderr_data(str![[r#"
 [COMPILING] foo v0.0.1 ([ROOT]/foo)
-[RUNNING] `rustc --crate-name build_script_build [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name build_script_build [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [RUNNING] `[ROOT]/foo/target/debug/build/foo/[HASH]/out/build_script_build`
-[RUNNING] `rustc --crate-name foo [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc --crate-name foo [..]--remap-path-scope=object --remap-path-prefix=[ROOT]/foo=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [FINISHED] `dev` profile [unoptimized + full debuginfo] target(s) in [ELAPSED]s
 [RUNNING] `target/debug/foo[EXE]`
 
@@ -1072,12 +1072,17 @@ fn custom_build_env_var_trim_paths() {
                         let pairs: Vec<String> = std::env::split_paths(&remap)
                             .map(|p| p.into_os_string().into_string().unwrap())
                             .collect();
-                        // package, build-dir, sysroot
-                        assert_eq!(pairs.len(), 3, "remap = {{remap:?}}");
-                        // The package lives at the workspace root, remapped to `.`.
-                        assert!(pairs[0].ends_with("=."), "remap = {{remap:?}}");
-                        assert!(pairs[1].ends_with("=/cargo/build-dir"), "remap = {{remap:?}}");
-                        assert!(pairs[2].contains("=/rustc/"), "remap = {{remap:?}}");
+                        // Multiple source paths may map to the same destination
+                        // when canonical paths differ from the original paths.
+                        let mut destinations: Vec<_> = pairs.iter()
+                            .map(|pair| pair.rsplit_once('=').unwrap().1)
+                            .collect();
+                        destinations.dedup();
+
+                        assert_eq!(destinations.len(), 3, "remap = {{remap:?}}");
+                        assert_eq!(destinations[0], ".");
+                        assert_eq!(destinations[1], "/cargo/build-dir");
+                        assert!(destinations[2].starts_with("/rustc/"));
                     }}
                 }}
                 "#
@@ -1437,9 +1442,9 @@ fn workspace_remap_with_root_dir() {
         .with_stderr_data(str![[r#"
 [LOCKING] 1 package to highest compatible version
 [COMPILING] bar v0.0.1 ([ROOT]/foo/bar)
-[RUNNING] `rustc [..]--remap-path-scope=object --remap-path-prefix=[ROOT]=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc [..]--remap-path-scope=object --remap-path-prefix=[ROOT]=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [COMPILING] foo v0.0.1 ([ROOT]/foo)
-[RUNNING] `rustc [..]--remap-path-scope=object --remap-path-prefix=[ROOT]=. --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
+[RUNNING] `rustc [..]--remap-path-scope=object --remap-path-prefix=[ROOT]=.[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir[..] --remap-path-prefix=[..]/lib/rustlib/src/rust=/rustc/[..]`
 [FINISHED] `dev` profile [unoptimized + [..] debuginfo] target(s) in [ELAPSED]s
 
 "#]])
@@ -1500,9 +1505,9 @@ fn workspace_prefix_override_from_env() {
         .with_stderr_data(str![[r#"
 [LOCKING] 1 package to highest compatible version
 [COMPILING] member v0.0.1 ([ROOT]/foo/member)
-[RUNNING] `rustc [..]--remap-path-prefix=[ROOT]/foo=/rustc-dev/1111111 --remap-path-prefix=member=/rustc-dev/1111111/member --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir [..]`
+[RUNNING] `rustc [..]--remap-path-prefix=[ROOT]/foo=/rustc-dev/1111111[..] --remap-path-prefix=member=/rustc-dev/1111111/member --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir [..]`
 [COMPILING] foo v0.0.1 ([ROOT]/foo)
-[RUNNING] `rustc [..]--remap-path-prefix=[ROOT]/foo=/rustc-dev/1111111 --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir [..]`
+[RUNNING] `rustc [..]--remap-path-prefix=[ROOT]/foo=/rustc-dev/1111111[..] --remap-path-prefix=[ROOT]/foo/target=/cargo/build-dir [..]`
 [FINISHED] `dev` profile [unoptimized + full debuginfo] target(s) in [ELAPSED]s
 
 "#]])
@@ -2450,8 +2455,8 @@ fn symlinked_workspace() {
     let canonical = p.root().canonicalize().unwrap();
 
     assert!(
-        stdout.contains(canonical.to_str().unwrap()),
-        "canonical workspace path was expected in debuginfo"
+        !stdout.contains(canonical.to_str().unwrap()),
+        "canonical workspace path leaked into debuginfo"
     );
 }
 
@@ -2514,7 +2519,7 @@ fn symlinked_build_dir() {
     p.cargo("run")
         .env("CARGO_BUILD_BUILD_DIR", &link)
         .with_stdout_data(str![[r#"
-[ROOT]/build-real/debug/build/foo/[HASH]/out/generated.rs
+/cargo/build-dir/debug/build/foo/[HASH]/out/generated.rs
 
 "#]])
         .run();
@@ -2562,5 +2567,8 @@ fn symlinked_cargo_home() {
 
     let symlinked = std::fs::read(p.bin("foo")).unwrap();
 
-    assert!(original != symlinked);
+    assert!(
+        original == symlinked,
+        "binaries differ when CARGO_HOME is symlinked"
+    );
 }
